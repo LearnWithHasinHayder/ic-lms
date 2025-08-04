@@ -5,8 +5,6 @@ class IC_LMS_Assets {
         if (!is_admin()) {
             add_filter('show_admin_bar', '__return_false');
         }
-
-
     }
 
     function load_assets() {
