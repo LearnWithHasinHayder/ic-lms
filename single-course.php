@@ -96,7 +96,7 @@
                                                 $length = isset($ep['length']) ? $ep['length'] : '';
                                                 $note_link = isset($ep['note_link']) ? $ep['note_link'] : false;
                                                 $resource_download = isset($ep['resource_download']) ? $ep['resource_download'] : false;
-                                                $video_types_as_video = ['youtube', 'vimeo', 'wistia'];
+                                                $video_types_as_video = ['youtube', 'vimeo', 'wistia','self_hosted'];
                                                 $data_type = in_array($video_type, $video_types_as_video) ? 'video' : 'text';
                                                 $embed_url = $video_url;
                                                 if($video_type=='youtube' && !empty($video_url)){
@@ -113,6 +113,16 @@
                                                         $embed_url = 'https://player.vimeo.com/video/' . $vimeo_id;
                                                     }
                                                 }
+                                                if ($video_type == 'self_hosted' && !empty($video_url)) {
+                                                    // Use internal player page that renders Video.js for the self-hosted source
+                                                    $player_path = plugin_dir_url(__FILE__) . 'selfhosted-player.php';
+                                                    $embed_url = add_query_arg([
+                                                        'chapter_id' => $chapter_id,
+                                                        'ep' => $ep_num,
+                                                        // 'autoplay' => '1',
+                                                    ], $player_path);
+                                                }
+                                                //http://localhost:8883/wp-content/plugins/ic-lms/selfhosted-player.php?chapter_id=14&ep=3
                                                 ?>
                                                 <li class="episode flex items-start p-4 cursor-pointer hover:bg-blue-50 transition-colors duration-200" data-content-type="<?php echo esc_attr($data_type); ?>" <?php if ($data_type === 'video') { ?>data-content-src="<?php echo esc_url($embed_url); ?>" <?php } ?> data-note-link="<?php echo esc_attr($note_link ? $note_link : ''); ?>" data-video-type="<?php echo esc_attr($video_type); ?>" data-resource-download="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>" data-resource-url="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>">
                                                     <span class="text-lg font-bold text-blue-600 mr-4"><?php echo $ep_num; ?></span>
