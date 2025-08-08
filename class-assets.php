@@ -72,6 +72,13 @@ class IC_LMS_Assets {
                 true
             );
 
+            $nonce = wp_create_nonce('wp_rest');
+            wp_localize_script('ic-lms-script', 'icLmsRest', [
+                'nonce' => $nonce,
+                'apiUrl' => esc_url(rest_url('ic-lms/v1/')),
+                // 'siteUrl' => esc_url(home_url('/')),
+                // 'ajaxUrl' => esc_url(admin_url('admin-ajax.php')),
+            ]);
         }
     }
 }

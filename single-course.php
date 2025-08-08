@@ -68,6 +68,10 @@
                         $course_id = get_the_ID();
                         $chapters_meta = get_post_meta($course_id, 'ic_lms_course_chapters', true);
                         $chapter_list = $chapters_meta;
+                        $current_user_id = get_current_user_id();
+                        $user_bookmarks = get_user_meta($current_user_id, 'ic_lms_bookmarks', true);
+                        $user_completed = get_user_meta($current_user_id, 'ic_lms_completed', true);
+
                         if (!empty($chapter_list)) {
                             $chapter_number = 1;
                             foreach ($chapter_list as $chapter) {
@@ -99,6 +103,9 @@
                                                 $video_types_as_video = ['youtube', 'vimeo', 'wistia','self_hosted'];
                                                 $data_type = in_array($video_type, $video_types_as_video) ? 'video' : 'text';
                                                 $embed_url = $video_url;
+                                                $state_key = $chapter_id . ':' . $ep_num;
+                                                $is_bookmarked = in_array($state_key, $user_bookmarks, true);
+                                                $is_completed = in_array($state_key, $user_completed, true);
                                                 if($video_type=='youtube' && !empty($video_url)){
                                                     // Extract video ID from various YouTube URL formats
                                                     if (preg_match('~(?:youtu.be/|youtube.com/(?:watch\?v=|embed/|v/|shorts/))([\w-]{11})~', $video_url, $matches)) {
@@ -124,13 +131,13 @@
                                                 }
                                                 //http://localhost:8883/wp-content/plugins/ic-lms/selfhosted-player.php?chapter_id=14&ep=3
                                                 ?>
-                                                <li class="episode flex items-start p-4 cursor-pointer hover:bg-blue-50 transition-colors duration-200" data-content-type="<?php echo esc_attr($data_type); ?>" <?php if ($data_type === 'video') { ?>data-content-src="<?php echo esc_url($embed_url); ?>" <?php } ?> data-note-link="<?php echo esc_attr($note_link ? $note_link : ''); ?>" data-video-type="<?php echo esc_attr($video_type); ?>" data-resource-download="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>" data-resource-url="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>">
+                                                <li class="episode flex items-start p-4 cursor-pointer hover:bg-blue-50 transition-colors duration-200<?php echo $is_bookmarked ? ' bookmarked' : ''; ?><?php echo $is_completed ? ' completed' : ''; ?>" data-content-type="<?php echo esc_attr($data_type); ?>" <?php if ($data_type === 'video') { ?>data-content-src="<?php echo esc_url($embed_url); ?>" <?php } ?> data-note-link="<?php echo esc_attr($note_link ? $note_link : ''); ?>" data-video-type="<?php echo esc_attr($video_type); ?>" data-resource-download="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>" data-resource-url="<?php echo esc_attr($resource_download ? $resource_download : ''); ?>" data-chapter-id="<?php echo esc_attr($chapter_id); ?>" data-ep="<?php echo esc_attr($ep_num); ?>">
                                                     <span class="text-lg font-bold text-blue-600 mr-4"><?php echo $ep_num; ?></span>
                                                     <div class="flex-grow">
                                                         <h3 class="font-medium text-gray-800"><?php echo esc_html($title); ?></h3>
                                                         <?php if ($length) { ?><span class="text-sm text-gray-500"><?php echo esc_html($length); ?></span><?php } ?>
                                                     </div>
-                                                    <i class="far fa-bookmark text-gray-400 hover:text-blue-600 ml-4 mt-1"></i>
+                                                    <i class="<?php echo $is_bookmarked ? 'fas text-blue-600' : 'far'; ?> fa-bookmark text-gray-400 hover:text-blue-600 ml-4 mt-1"></i>
                                                 </li>
                                                 <?php
                                                 $ep_num++;

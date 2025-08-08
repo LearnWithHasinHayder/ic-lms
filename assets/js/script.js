@@ -197,7 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Sidebar bookmark toggle
         const bookmarkIcon = episode.querySelector('.fa-bookmark');
-        bookmarkIcon.addEventListener('click', (e) => {
+        bookmarkIcon.addEventListener('click', async (e) => {
             e.stopPropagation(); // Prevent episode from loading again
             episode.classList.toggle('bookmarked');
             
@@ -211,6 +211,26 @@ document.addEventListener('DOMContentLoaded', function() {
                    bookmarkIcon.classList.replace('fas', 'far');
                    bookmarkIcon.classList.remove('text-blue-600');
                }
+            }
+            try{
+                console.log("BookMark It");
+                const chapterId = Number(episode.dataset.chapterId);
+                const ep = Number(episode.dataset.ep);
+                const bookmarked = episode.classList.contains('bookmarked');
+                if (chapterId && ep && window.icLmsRest) {
+                    console.log(chapterId, ep, window.icLmsRest)
+                     await fetch(icLmsRest.apiUrl + 'episode/bookmark', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-WP-Nonce': icLmsRest.nonce
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ chapter_id: chapterId, ep, bookmarked })
+                    });
+                }
+            }catch(err) {
+                console.error('Error updating bookmark button:', err);
             }
         });
     });
@@ -235,17 +255,53 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Control buttons functionality
-    completeBtn.addEventListener('click', () => {
+    completeBtn.addEventListener('click', async () => {
         const currentEpisode = allEpisodes[currentEpisodeIndex];
         currentEpisode.classList.toggle('completed');
         updateCompleteButton(currentEpisode);
         updateAdminBar();
+        try {
+            const chapterId = Number(currentEpisode.dataset.chapterId);
+            const ep = Number(currentEpisode.dataset.ep);
+            const completed = currentEpisode.classList.contains('completed');
+            if (chapterId && ep && window.icLmsRest) {
+                await fetch(icLmsRest.apiUrl + 'episode/complete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-WP-Nonce': icLmsRest.nonce
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ chapter_id: chapterId, ep, completed })
+                });
+            }
+        } catch (err) {
+            console.error('Failed to persist completion status', err);
+        }
     });
 
-    bookmarkBtn.addEventListener('click', () => {
+    bookmarkBtn.addEventListener('click', async () => {
         const currentEpisode = allEpisodes[currentEpisodeIndex];
         currentEpisode.classList.toggle('bookmarked');
         updateBookmarkButton(currentEpisode);
+        try {
+            const chapterId = Number(currentEpisode.dataset.chapterId);
+            const ep = Number(currentEpisode.dataset.ep);
+            const bookmarked = currentEpisode.classList.contains('bookmarked');
+            if (chapterId && ep && window.icLmsRest) {
+                await fetch(icLmsRest.apiUrl + 'episode/bookmark', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-WP-Nonce': icLmsRest.nonce
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ chapter_id: chapterId, ep, bookmarked })
+                });
+            }
+        } catch (err) {
+            console.error('Failed to persist bookmark status', err);
+        }
     });
 
     // Admin bar logic
