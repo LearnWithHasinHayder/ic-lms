@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     const chapters = document.querySelectorAll('.chapter');
     const episodes = document.querySelectorAll('.episode');
     const contentDisplay = document.getElementById('content-display');
@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let currentEpisodeIndex = 0;
     const allEpisodes = Array.from(episodes);
+    console.log(allEpisodes)
 
     function loadContent(episode) {
         const contentType = episode.dataset.contentType;
@@ -20,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const resourceUrl = episode.dataset.resourceUrl; //data-resource-url
         const resourceDownload = episode.dataset.resourceDownload; //data-resource-download
         const noteLink = episode.dataset.noteLink;
-        
+
         contentDisplay.innerHTML = ''; // Clear previous content
 
         // Hide or show download button based on resourceDownload
@@ -80,22 +81,22 @@ document.addEventListener('DOMContentLoaded', function() {
                         headers: { 'X-WP-Nonce': icLmsRest.nonce },
                         credentials: 'same-origin'
                     })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data && data.ok && typeof data.markdown === 'string') {
-                            const html = (window.marked && window.marked.parse) ? window.marked.parse(data.markdown) : data.markdown;
-                            notesEl.innerHTML = html;
-                            if (window.hljs) hljs.highlightAll();
-                        } else {
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data && data.ok && typeof data.markdown === 'string') {
+                                const html = (window.marked && window.marked.parse) ? window.marked.parse(data.markdown) : data.markdown;
+                                notesEl.innerHTML = html;
+                                if (window.hljs) hljs.highlightAll();
+                            } else {
+                                notesEl.innerHTML = `<div class="text-red-500">Failed to load notes.</div>`;
+                            }
+                        })
+                        .catch(() => {
                             notesEl.innerHTML = `<div class="text-red-500">Failed to load notes.</div>`;
-                        }
-                    })
-                    .catch(() => {
-                        notesEl.innerHTML = `<div class="text-red-500">Failed to load notes.</div>`;
-                    });
+                        });
                 }
             }
-        } 
+        }
         // else if (contentType === 'text') {
         //     const contentId = episode.dataset.contentId;
         //     const template = document.getElementById(contentId);
@@ -114,7 +115,22 @@ document.addEventListener('DOMContentLoaded', function() {
         // Update active state in sidebar
         episodes.forEach(ep => ep.classList.remove('active'));
         episode.classList.add('active');
-        
+
+        // Persist last watched per course
+        try {
+            if (window.icLmsRest && icLmsRest.courseId) {
+                const courseKey = `${icLmsRest.storageKeyPrefix}:${icLmsRest.courseId}`;
+                // Store identifiers to find the element again: chapter and ep numbers
+                const lastWatched = {
+                    chapterId: episode.dataset.chapterId || null,
+                    ep: episode.dataset.ep || null
+                };
+                localStorage.setItem(courseKey, JSON.stringify(lastWatched));
+            }
+        } catch (e) {
+            // ignore storage errors (private mode, quota, etc.)
+        }
+
         // Update button states
         updateNavButtons();
         updateCompleteButton(episode);
@@ -137,7 +153,7 @@ document.addEventListener('DOMContentLoaded', function() {
             completeBtn.classList.add('border-green-500', 'text-green-600', 'hover:bg-green-50');
         }
     }
-    
+
     function updateBookmarkButton(episode) {
         const mainBookmarkIcon = bookmarkBtn.querySelector('i');
         const sidebarBookmarkIcon = episode.querySelector('.fa-bookmark');
@@ -227,26 +243,26 @@ document.addEventListener('DOMContentLoaded', function() {
         bookmarkIcon.addEventListener('click', async (e) => {
             e.stopPropagation(); // Prevent episode from loading again
             episode.classList.toggle('bookmarked');
-            
-            if(episode.classList.contains('active')) {
-               updateBookmarkButton(episode);
+
+            if (episode.classList.contains('active')) {
+                updateBookmarkButton(episode);
             } else {
-               if (episode.classList.contains('bookmarked')) {
-                   bookmarkIcon.classList.replace('far', 'fas');
-                   bookmarkIcon.classList.add('text-blue-600');
-               } else {
-                   bookmarkIcon.classList.replace('fas', 'far');
-                   bookmarkIcon.classList.remove('text-blue-600');
-               }
+                if (episode.classList.contains('bookmarked')) {
+                    bookmarkIcon.classList.replace('far', 'fas');
+                    bookmarkIcon.classList.add('text-blue-600');
+                } else {
+                    bookmarkIcon.classList.replace('fas', 'far');
+                    bookmarkIcon.classList.remove('text-blue-600');
+                }
             }
-            try{
+            try {
                 console.log("BookMark It");
                 const chapterId = Number(episode.dataset.chapterId);
                 const ep = Number(episode.dataset.ep);
                 const bookmarked = episode.classList.contains('bookmarked');
                 if (chapterId && ep && window.icLmsRest) {
                     console.log(chapterId, ep, window.icLmsRest)
-                     await fetch(icLmsRest.apiUrl + 'episode/bookmark', {
+                    await fetch(icLmsRest.apiUrl + 'episode/bookmark', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -256,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         body: JSON.stringify({ chapter_id: chapterId, ep, bookmarked })
                     });
                 }
-            }catch(err) {
+            } catch (err) {
                 console.error('Error updating bookmark button:', err);
             }
         });
@@ -359,24 +375,57 @@ document.addEventListener('DOMContentLoaded', function() {
             sidebar.classList.remove('open');
         }
     }
-    hamburgerBtn.addEventListener('click', function() {
+    hamburgerBtn.addEventListener('click', function () {
         sidebar.classList.add('open');
     });
+
+    function tryRestoreLastWatched() {
+        try {
+            if (window.icLmsRest && icLmsRest.courseId) {
+                const courseKey = `${icLmsRest.storageKeyPrefix}:${icLmsRest.courseId}`;
+                const raw = localStorage.getItem(courseKey);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.chapterId && parsed.ep) {
+                        // find matching episode element
+                        const selector = `.episode[data-chapter-id="${parsed.chapterId}"][data-ep="${parsed.ep}"]`;
+                        const el = document.querySelector(selector);
+                        if (el) {
+                            const idx = allEpisodes.indexOf(el);
+                            if (idx >= 0) {
+                                currentEpisodeIndex = idx;
+                                loadContent(el);
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            // ignore storage errors
+        }
+        return false;
+    };
+
     // Hide sidebar by default on mobile
     function setSidebarInitial() {
         if (isMobile()) {
             sidebar.classList.remove('open');
             // Show first episode content on mobile
             if (allEpisodes.length > 0) {
-                currentEpisodeIndex = 0;
-                loadContent(allEpisodes[0]);
+                if (!tryRestoreLastWatched()) {
+                    currentEpisodeIndex = 0;
+                    loadContent(allEpisodes[0]);
+                }
             }
         } else {
             sidebar.classList.add('open');
             // Show first episode content on desktop
             if (allEpisodes.length > 0) {
-                currentEpisodeIndex = 0;
-                loadContent(allEpisodes[0]);
+                if (!tryRestoreLastWatched()) {
+                    currentEpisodeIndex = 0;
+                    loadContent(allEpisodes[0]);
+                }
             }
         }
     }
@@ -405,7 +454,7 @@ document.addEventListener('DOMContentLoaded', function() {
     setResizerVisibility();
     window.addEventListener('resize', setResizerVisibility);
 
-    resizer.addEventListener('mousedown', function(e) {
+    resizer.addEventListener('mousedown', function (e) {
         if (!isResizable()) return;
         isResizing = true;
         startX = e.clientX;
@@ -414,7 +463,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.style.userSelect = 'none';
     });
 
-    document.addEventListener('mousemove', function(e) {
+    document.addEventListener('mousemove', function (e) {
         if (!isResizing || !isResizable()) return;
         let newWidth = startWidth + (e.clientX - startX);
         newWidth = Math.max(180, Math.min(600, newWidth)); // min/max width
@@ -422,7 +471,7 @@ document.addEventListener('DOMContentLoaded', function() {
         sidebar.style.flex = 'none';
     });
 
-    document.addEventListener('mouseup', function() {
+    document.addEventListener('mouseup', function () {
         if (isResizing) {
             isResizing = false;
             document.body.style.cursor = '';
@@ -440,12 +489,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     setSidebarCloseBtnVisibility();
     window.addEventListener('resize', setSidebarCloseBtnVisibility);
-    sidebarCloseBtn.addEventListener('click', function() {
+    sidebarCloseBtn.addEventListener('click', function () {
         sidebar.classList.remove('open');
     });
 
     // Light/Dark mode logic
-    (function() {
+    (function () {
         const root = document.documentElement;
         const themeBtn = document.getElementById('theme-toggle-btn');
         const themeIcon = document.getElementById('theme-toggle-icon');
@@ -467,7 +516,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         // Initial
         setTheme(getPreferredTheme());
-        themeBtn.addEventListener('click', function() {
+        themeBtn.addEventListener('click', function () {
             const isDark = root.classList.contains('dark');
             setTheme(isDark ? 'light' : 'dark');
         });
