@@ -11,9 +11,79 @@ document.addEventListener('DOMContentLoaded', function () {
     const resizer = document.getElementById('sidebar-resizer');
     const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
 
+    let watermarkIntervalId = null;
+    let watermarkHideTimeoutId = null;
+
     let currentEpisodeIndex = 0;
     const allEpisodes = Array.from(episodes);
     console.log(allEpisodes)
+
+    function tryStartWatermarkLoop(container) {
+        if (!window.icLmsRest || !icLmsRest.userEmail) return;
+        // Ensure container is positioning context
+        if (getComputedStyle(container).position === 'static') {
+            container.style.position = 'relative';
+        }
+        const showOnce = () => {
+            // Create or reuse watermark element
+            let wm = document.getElementById('ic-lms-watermark');
+            if (!wm) {
+                wm = document.createElement('div');
+                wm.id = 'ic-lms-watermark';
+                wm.style.position = 'absolute';
+                wm.style.zIndex = '50';
+                wm.style.pointerEvents = 'none';
+                wm.style.background = 'rgba(0,0,0,0.3)';
+                wm.style.color = 'white';
+                wm.style.padding = '6px 10px';
+                wm.style.borderRadius = '6px';
+                wm.style.fontSize = '12px';
+                wm.style.transition = 'opacity 300ms ease';
+                wm.style.opacity = '0';
+                wm.textContent = atob(icLmsRest.userEmail);
+                container.appendChild(wm);
+            }
+            // Random corner
+            const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+            const pick = corners[Math.floor(Math.random() * corners.length)];
+            // Reset all anchors
+            wm.style.top = 'auto';
+            wm.style.right = 'auto';
+            wm.style.bottom = 'auto';
+            wm.style.left = 'auto';
+            const margin = Math.random() * 100;
+            switch (pick) {
+                case 'top-left':
+                    wm.style.top = margin + 'px';
+                    wm.style.left = margin + 'px';
+                    break;
+                case 'top-right':
+                    wm.style.top = margin + 'px';
+                    wm.style.right = margin + 'px';
+                    break;
+                case 'bottom-left':
+                    wm.style.bottom = margin + 'px';
+                    wm.style.left = margin + 'px';
+                    break;
+                case 'bottom-right':
+                default:
+                    wm.style.bottom = margin + 'px';
+                    wm.style.right = margin + 'px';
+                    break;
+            }
+            // Show
+            wm.style.opacity = '1';
+            // Hide after 2s
+            if (watermarkHideTimeoutId) clearTimeout(watermarkHideTimeoutId);
+            watermarkHideTimeoutId = setTimeout(() => {
+                wm.style.opacity = '0';
+            }, 2000);
+        };
+        // Run immediately then every 5s
+        showOnce();
+        if (watermarkIntervalId) clearInterval(watermarkIntervalId);
+        watermarkIntervalId = setInterval(showOnce, 5000);
+    }
 
     function loadContent(episode) {
         const contentType = episode.dataset.contentType;
@@ -23,6 +93,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const noteLink = episode.dataset.noteLink;
 
         contentDisplay.innerHTML = ''; // Clear previous content
+        if (watermarkIntervalId) {
+            clearInterval(watermarkIntervalId);
+            watermarkIntervalId = null;
+        }
+        if (watermarkHideTimeoutId) {
+            clearTimeout(watermarkHideTimeoutId);
+            watermarkHideTimeoutId = null;
+        }
+        const prevWatermark = document.getElementById('ic-lms-watermark');
+        if (prevWatermark && prevWatermark.parentElement) {
+            prevWatermark.parentElement.removeChild(prevWatermark);
+        }
+
 
         // Hide or show download button based on resourceDownload
         if (!resourceDownload || resourceDownload === 'false') {
@@ -96,7 +179,15 @@ document.addEventListener('DOMContentLoaded', function () {
                         });
                 }
             }
+
+            // Start watermark loop (best-effort: overlays outside the iframe are not visible when the iframe enters fullscreen)
+            const container = contentDisplay.querySelector('.video-container');
+            if (container) {
+                tryStartWatermarkLoop(container);
+            }
         }
+
+
         // else if (contentType === 'text') {
         //     const contentId = episode.dataset.contentId;
         //     const template = document.getElementById(contentId);

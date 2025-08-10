@@ -91,6 +91,8 @@ class IC_LMS_Assets {
                 // 'ajaxUrl' => esc_url(admin_url('admin-ajax.php')),
                 'courseId' => get_the_ID(),
                 'storageKeyPrefix' => 'icLms:lastWatched',
+                'userEmail' => is_user_logged_in() ? base64_encode(wp_get_current_user()->user_email) : '',
+
             ]);
         }
     }
