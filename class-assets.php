@@ -15,7 +15,7 @@ class IC_LMS_Assets {
 
             wp_enqueue_script(
                 'ic-lms-tailwind',
-                '//cdn.tailwindcss.com',
+                '//cdn.tailwindcss.com?plugins=typography',
                 [],
                 null,
                 false // in head
@@ -62,15 +62,26 @@ class IC_LMS_Assets {
                 time()
             );
 
+            // Marked.js for Markdown parsing
+            wp_enqueue_script(
+                'ic-lms-marked',
+                'https://cdn.jsdelivr.net/npm/marked/marked.min.js',
+                [],
+                '4.3.0',
+                true
+            );
+
             // Local JS
             wp_enqueue_script(
                 'ic-lms-script',
                 plugins_url('assets/js/script.js', __FILE__),
-                [],
+                ['ic-lms-marked','ic-lms-highlight-js'],
                 // filemtime(plugin_dir_path(__FILE__) . 'assets/js/script.js'),
                 time(),
                 true
             );
+
+
 
             $nonce = wp_create_nonce('wp_rest');
             wp_localize_script('ic-lms-script', 'icLmsRest', [

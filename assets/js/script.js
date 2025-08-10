@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const videoType = episode.dataset.videoType;
         const resourceUrl = episode.dataset.resourceUrl; //data-resource-url
         const resourceDownload = episode.dataset.resourceDownload; //data-resource-download
+        const noteLink = episode.dataset.noteLink;
         
         contentDisplay.innerHTML = ''; // Clear previous content
 
@@ -61,13 +62,39 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     <h2 class="text-2xl font-bold mt-6 mb-2 px-4 md:px-8">${videoTitle}</h2>
                     <div class="text-gray-600 text-base px-4 md:px-8 mb-6" id="video-description">${videoDescription}</div>
-                    <div class="video-notes-section px-4 md:px-8 mb-8">
+                    <div class="video-notes-section px-4 md:px-8 mb-8 prose" id="video-notes">
                         ${notesHtml}
                     </div>
                 </div>
             `;
             // Ensure syntax highlighting for code blocks in video notes
             hljs.highlightAll();
+
+            // If a markdown note link is provided, fetch via WP REST and render with marked
+            if (noteLink) {
+                const notesEl = document.getElementById('video-notes');
+                if (notesEl) {
+                    notesEl.innerHTML = `<div class="text-gray-500">Loading notes...</div>`;
+                    fetch(`${icLmsRest.apiUrl}notes?url=${encodeURIComponent(noteLink)}`, {
+                        method: 'GET',
+                        headers: { 'X-WP-Nonce': icLmsRest.nonce },
+                        credentials: 'same-origin'
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data && data.ok && typeof data.markdown === 'string') {
+                            const html = (window.marked && window.marked.parse) ? window.marked.parse(data.markdown) : data.markdown;
+                            notesEl.innerHTML = html;
+                            if (window.hljs) hljs.highlightAll();
+                        } else {
+                            notesEl.innerHTML = `<div class="text-red-500">Failed to load notes.</div>`;
+                        }
+                    })
+                    .catch(() => {
+                        notesEl.innerHTML = `<div class="text-red-500">Failed to load notes.</div>`;
+                    });
+                }
+            }
         } 
         // else if (contentType === 'text') {
         //     const contentId = episode.dataset.contentId;

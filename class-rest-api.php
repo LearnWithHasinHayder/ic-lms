@@ -32,7 +32,42 @@ class IC_LMS_REST_API{
 				'completed' => [ 'required' => true, 'type' => 'boolean' ],
 			],
 		]);
+
+		register_rest_route(self::NS, '/notes', [
+			'methods' => 'GET',
+			'callback' => [$this, 'handle_notes_fetch'],
+			'permission_callback' => function () {
+				return is_user_logged_in();
+			},
+			'args' => [
+				'url' => [ 'required' => true, 'type' => 'string' ],
+			],
+		]);
     }
+
+	public function handle_notes_fetch(WP_REST_Request $req) {
+		$url = esc_url_raw($req->get_param('url'));
+		if (!$url || !preg_match('#^https?://#i', $url)) {
+			return new WP_Error('invalid_url', 'Invalid or missing URL', ['status' => 400]);
+		}
+		$response = wp_remote_get($url,[
+			'timeout'=>5,
+			'redirection'=>3
+		]);
+
+		if (is_wp_error($response)) {
+			return new WP_Error('fetch_failed', $response->get_error_message(), ['status' => 502]);
+		}
+
+		$code = wp_remote_retrieve_response_code($response);
+		$body = wp_remote_retrieve_body($response);
+
+		if ($code < 200 || $code >= 300 || $body === '') {
+			return new WP_Error('bad_response', 'Failed to fetch markdown', ['status' => 502]);
+		}
+
+		return new WP_REST_Response(['ok' => true, 'markdown' => $body], 200);
+	}
 
     private function update_user_flag($user_id, $meta_key, $chapter_id, $ep, $flag) {
         $list = get_user_meta($user_id, $meta_key, true);
