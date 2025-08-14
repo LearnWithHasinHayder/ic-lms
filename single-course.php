@@ -1,3 +1,44 @@
+<?php 
+$course_id = get_the_ID();
+$required_product_id = get_post_meta($course_id,'ic_lms_course_product', true);
+// echo "Related Product ID = {$required_product_id}";
+
+// If not logged in -> redirect
+if (!is_user_logged_in() || !$required_product_id) {
+    wp_redirect(home_url());
+    exit;
+}
+
+$user_id = get_current_user_id();
+$has_access = false;
+if(class_exists('WooCommerce')){
+    $orders = wc_get_orders([
+        'customer_id'=>$user_id,
+        'status'=>['completed'],
+        'limit'=>-1,
+        'return'=>'ids'
+    ]);
+
+    // print_r($orders);
+    if($orders){
+        foreach($orders as $order_id){
+            $order = wc_get_order($order_id);
+            foreach($order->get_items() as $item){
+                $product_id = $item->get_product_id();
+                if($product_id == $required_product_id){
+                    $has_access = true;
+                    break 2;
+                }
+            }
+        }
+    }
+}
+
+if(!$has_access){
+    wp_redirect(home_url());
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 

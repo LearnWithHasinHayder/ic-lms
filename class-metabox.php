@@ -24,6 +24,25 @@ class IC_LMS_Metabox {
         return $options;
     }
 
+    public function get_products() {
+        $products = get_posts([
+            'post_type' => 'product',
+            'numberposts' => -1,
+            'post_status' => 'publish',
+            'orderby' => 'title',
+            'order' => 'ASC',
+        ]);
+        $options = [
+            0 => 'Select a Product'
+        ];
+        if ($products && is_array($products)) {
+            foreach ($products as $product) {
+                $options[$product->ID] = $product->post_title;
+            }
+        }
+        return $options;
+    }
+
     function register_course_metabox() {
         $cmb = new_cmb2_box([
             'id' => 'ic_lms_course_metabox',
@@ -32,6 +51,14 @@ class IC_LMS_Metabox {
             //add context and priority
             'context' => 'normal',
             'priority' => 'high',
+        ]);
+
+        $cmb->add_field([
+            'name' => __('Product', 'ic-lms'),
+            'id' => 'ic_lms_course_product',
+            'type' => 'select',
+            'options' => $this->get_products(),
+            'description' => __('Select the product associated with this course', 'ic-lms'),
         ]);
 
         $group_field_id = $cmb->add_field([
@@ -54,7 +81,7 @@ class IC_LMS_Metabox {
         ]);
     }
 
-    function register_chapter_metabox(){
+    function register_chapter_metabox() {
         // name, video type, video_source, length,  note_url, resoucre_url
         $cmb = new_cmb2_box([
             'id' => 'ic_lms_chapter_metabox',
